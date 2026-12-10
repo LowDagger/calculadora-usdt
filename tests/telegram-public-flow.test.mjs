@@ -61,6 +61,7 @@ function harness({ fallback = false, outage = false } = {}) {
   };
   const create = () => createTelegramHandler({ fetchImpl, now, logger: { info() {}, error() {} },
     getEnv: () => ({ TELEGRAM_BOT_TOKEN: '999:test_token', TELEGRAM_BOT_USERNAME: 'calcuflowbot',
+      TELEGRAM_GROUP_DISCUSSION_MODE: 'off',
       TELEGRAM_ALLOWED_THREAD_ID: '555' }) });
   const post = async update => {
     const response = await create().fetch(request(update));

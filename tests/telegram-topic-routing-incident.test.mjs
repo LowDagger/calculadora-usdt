@@ -84,6 +84,7 @@ function createHandler(harness, env = {}) {
     now: fixedNow,
     getEnv: () => ({
       TELEGRAM_BOT_TOKEN: 'test_token',
+      TELEGRAM_GROUP_DISCUSSION_MODE: 'off',
       TELEGRAM_ALLOWED_CHAT_ID: String(CONFIRMED_CHAT_ID),
       TELEGRAM_ALLOWED_THREAD_ID: String(CONFIRMED_THREAD_ID),
       TELEGRAM_BOT_USERNAME: 'calcuflowbot',

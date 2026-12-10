@@ -164,6 +164,14 @@ export function buildPrivateBotUrl(botUsername, start = '') {
   return `https://t.me/${username}${start ? `?start=${encodeURIComponent(start)}` : ''}`;
 }
 
+export function buildDiscussionInlineKeyboard(botUsername) {
+  const username = normalizeBotUsername(botUsername) || 'calcuflowbot';
+  return { inline_keyboard: [[
+    { text: 'Abrir calculadora', url: `https://t.me/${username}?startapp`, style: 'primary' },
+    { text: 'Bot en privado', url: buildPrivateBotUrl(username, 'calc') }
+  ]] };
+}
+
 function normalizeTelegramUserId(userId) {
   const value = String(userId ?? '').trim();
   return /^\d+$/.test(value) ? value : '';

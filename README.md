@@ -77,6 +77,7 @@ correspondan al entorno:
 - `TELEGRAM_BOT_USERNAME`: `calcuflowbot`, usado para enlaces privados y comandos dirigidos. Los comandos dirigidos a otro bot se ignoran.
 - `TELEGRAM_ALLOWED_CHAT_ID`: IDs adicionales de grupos autorizados, separados por comas. El grupo oficial `-1003824051698` siempre está autorizado; los chats privados también. Una variable vacía **no** abre el bot a otros grupos. Para operar exclusivamente en el grupo oficial, dejar únicamente ese ID o quitar la variable.
 - `TELEGRAM_ALLOWED_THREAD_ID` y `TELEGRAM_ALLOWED_THREADS`: obsoletas e ignoradas. Quitarlas de Vercel para evitar confusión. No pueden reactivar el requisito del tema eliminado 555.
+- `TELEGRAM_GROUP_DISCUSSION_MODE`: el grupo oficial usa enlaces a la Mini App y al bot privado por defecto. `off` recupera el flujo público anterior para ese grupo.
 - `TELEGRAM_BOT_API_TEST_MODE`: omitir o desactivar en producción. El modo de prueba requiere un bot/token del entorno de prueba de Telegram.
 
 El bot funciona en todo el grupo autorizado, sin temas o en General. Los temas
@@ -87,7 +88,19 @@ incluyen banco, panel y propietario: otra invocación puede continuar el cálcul
 sin conservarlo en memoria de proceso. Las respuestas entre temas distintos o
 de otro propietario se ignoran.
 
-### Flujo público del grupo
+### Flujo de discusión del grupo oficial
+
+- Fija [Abrir calculadora](https://t.me/calcuflowbot?startapp) y [Bot en privado](https://t.me/calcuflowbot?start=calc).
+- Los comandos de cálculo y tasas devuelven un mensaje breve con ambos enlaces. Los botones antiguos avisan a quien los pulsa sin enviar otro mensaje al grupo. Los textos ordinarios y las respuestas a solicitudes de monto antiguas se ignoran.
+- En privado, `/calc`, `/calc 500 bdv` y `/tasas` siguen disponibles. `/resumen` verifica que el remitente sea administrador del grupo oficial y responde en privado con los totales actuales de miembros y administradores humanos.
+- La consulta obtiene cifras de Telegram cuando se solicita. El bot funciona con Privacy Mode habilitado y sin permisos adicionales para este flujo.
+
+Para medir cuánto espacio ocupan los cálculos y cuántos remitentes participan
+fuera de ese flujo, exporta el grupo como JSON desde Telegram Desktop y ejecuta
+`node scripts/summarize-telegram-export.mjs <result.json> [AAAA-MM-DD]`. El script
+lee el archivo local y devuelve cifras agregadas por día.
+
+### Flujo público anterior
 
 - `/calc` o `/calcular`: banco → monto → resultado en el mismo panel propio.
 - `/calc 500 bdv`: resultado público directo. En Privacy Mode también se puede usar `/calc@calcuflowbot 500 bdv`.

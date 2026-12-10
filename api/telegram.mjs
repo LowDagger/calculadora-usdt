@@ -126,6 +126,29 @@ export async function answerTelegramCallbackQuery({ fetchImpl = globalThis.fetch
   return postTelegramMethod({ fetchImpl, botToken, method: 'answerCallbackQuery', payload, testMode, timeoutMs });
 }
 
+async function readTelegramGroup({ fetchImpl, botToken, chatId, testMode, timeoutMs }, method) {
+  const response = await postTelegramMethod({
+    fetchImpl, botToken, method, payload: { chat_id: chatId }, testMode, timeoutMs
+  });
+  return response.result;
+}
+
+export async function getTelegramChatAdministrators(options) {
+  const administrators = await readTelegramGroup(options, 'getChatAdministrators');
+  if (!Array.isArray(administrators)) {
+    throw new TelegramApiError('getChatAdministrators', null, { category: 'invalid_response' });
+  }
+  return administrators;
+}
+
+export async function getTelegramChatMemberCount(options) {
+  const count = await readTelegramGroup(options, 'getChatMemberCount');
+  if (!Number.isSafeInteger(count) || count < 0) {
+    throw new TelegramApiError('getChatMemberCount', null, { category: 'invalid_response' });
+  }
+  return count;
+}
+
 export async function deleteTelegramMessage({
   fetchImpl = globalThis.fetch,
   botToken,
@@ -210,6 +233,8 @@ export function createTelegramHandler(options = {}) {
       sendTelegramMessage,
       answerTelegramCallbackQuery,
       editTelegramMessageText,
+      getTelegramChatAdministrators,
+      getTelegramChatMemberCount,
       deleteTelegramMessage,
       sendTelegramInvoice,
       answerTelegramPreCheckoutQuery

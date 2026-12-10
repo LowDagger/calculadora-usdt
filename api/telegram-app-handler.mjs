@@ -14,6 +14,7 @@ import {
   buildAmountMenuInlineKeyboard,
   buildBankMenuInlineKeyboard,
   buildCustomAmountPanelKeyboard,
+  buildDiscussionInlineKeyboard,
   buildHomeInlineKeyboard,
   buildPaymentSupportInlineKeyboard,
   buildPrivateAccessInlineKeyboard,
@@ -60,6 +61,11 @@ function json(body, { status = 200 } = {}) {
 export const OFFICIAL_COMMUNITY_CHAT_ID = '-1003824051698';
 // Deleted topic IDs are never reused for outgoing messages.
 const DELETED_THREAD_ID = '555';
+
+function isDiscussionGroup(chat, env) {
+  return String(chat?.id) === OFFICIAL_COMMUNITY_CHAT_ID &&
+    String(env.TELEGRAM_GROUP_DISCUSSION_MODE ?? '').trim().toLowerCase() !== 'off';
+}
 
 function outgoingThreadId(message) {
   const id = String(message?.message_thread_id ?? '');
@@ -302,6 +308,35 @@ export function createTelegramAppHandler({
     return 'private_access_sent';
   }
 
+  async function sendGroupSummary(message, botToken) {
+    const chatId = message.chat.id;
+    const userId = message.from?.id;
+    if (message.from?.is_bot === true || !Number.isSafeInteger(userId) || userId !== chatId) {
+      return json({ ok: true, status: 'ignored_group_summary_sender' });
+    }
+    const group = { botToken, chatId: OFFICIAL_COMMUNITY_CHAT_ID };
+    let result;
+    try {
+      const administrators = await perform('group_admins', 'getTelegramChatAdministrators', group, false);
+      const humanAdmins = administrators.filter(({ status, user }) =>
+        ['creator', 'administrator'].includes(status) && user?.is_bot === false
+      );
+      if (!humanAdmins.some(({ user }) => user.id === userId)) {
+        return json({ ok: true, status: 'ignored_group_summary_non_admin' });
+      }
+      const members = await perform('group_member_count', 'getTelegramChatMemberCount', group, false);
+      result = ['*Resumen del grupo CalcuFlow*', `Miembros: ${members}`,
+        `Administradores (sin bots): ${humanAdmins.length}`,
+        'Para ver participación e historial, consulta Estadísticas del grupo en Telegram si está disponible.'
+      ].join('\n');
+    } catch {
+      // Authorization and upstream failures must never reveal group data.
+      return json({ ok: true, status: 'group_summary_unavailable' });
+    }
+    await safeSend({ botToken, chatId, text: result, replyToMessageId: message.message_id });
+    return json({ ok: true, status: 'group_summary_sent' });
+  }
+
   async function sendPrivateSupport({ botToken, env, chat, messageThreadId, fromUserId, replyToMessageId, callbackQueryId }) {
     const baseOptions = {
       botToken,
@@ -409,6 +444,15 @@ export function createTelegramAppHandler({
         showAlert: false
       });
       return json({ ok: true, status: 'ignored_external_group_callback' });
+    }
+
+    if (isDiscussionGroup(chat, env)) {
+      await safeAnswerCallback({
+        botToken,
+        callbackQueryId: callbackQuery.id,
+        text: 'Abre la calculadora desde el mensaje fijado o usa @calcuflowbot en privado.'
+      });
+      return json({ ok: true, status: 'group_discussion_callback' });
     }
 
     const callbackUserId = String(callbackQuery.from?.id ?? '').trim();
@@ -646,6 +690,28 @@ export function createTelegramAppHandler({
     const username = String(env.TELEGRAM_BOT_USERNAME || 'calcuflowbot').trim().replace(/^@/, '').toLowerCase();
     if (target && target.toLowerCase() !== username) return json({ ok: true, status: 'ignored_other_bot_command' });
     if (!access.allowed) return json({ ok: true, status: 'ignored_external_group_message' });
+
+    if (/^\/resumen(?:@\w+)?$/i.test(rawText)) {
+      return access.isPrivate
+        ? sendGroupSummary(message, botToken)
+        : json({ ok: true, status: 'ignored_public_group_summary' });
+    }
+    if (isDiscussionGroup(chat, env)) {
+      if (!rawText.startsWith('/')) return json({ ok: true, status: 'ignored_group_conversation' });
+      if (parseEnhancedMessage(rawText).type === 'unknown') {
+        return json({ ok: true, status: 'ignored_unknown_message' });
+      }
+      await safeSend({
+        botToken,
+        chatId,
+        messageThreadId,
+        replyToMessageId: String(message.message_thread_id) === DELETED_THREAD_ID ? null : message.message_id,
+        text: 'Consulta las tasas o haz tu cálculo en CalcuFlow.',
+        replyMarkup: buildDiscussionInlineKeyboard(env.TELEGRAM_BOT_USERNAME)
+      });
+      return json({ ok: true, status: 'group_discussion_link_sent' });
+    }
+
     if (/^\/(?:threadid|topicid)(?:@\w+)?(?:\s+.*)?$/i.test(rawText)) {
       await safeSend({ botToken, chatId, text: formatThreadIdMessage(chatId, message.message_thread_id),
         replyToMessageId: String(message.message_thread_id) === DELETED_THREAD_ID ? null : message.message_id, messageThreadId });
@@ -830,6 +896,9 @@ export function createTelegramAppHandler({
           else if (update?.callback_query) response = await handleCallback(update.callback_query, env, botToken);
           else {
             const message = update?.message || update?.edited_message;
+            if (!update?.message && isDiscussionGroup(message?.chat, env)) {
+              return json({ ok: true, status: 'ignored_group_edit' });
+            }
             response = message && typeof message === 'object'
               ? await handleMessage(message, env, botToken)
               : json({ ok: true, status: 'ignored_no_message' });

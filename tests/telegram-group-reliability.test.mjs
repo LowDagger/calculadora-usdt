@@ -35,6 +35,7 @@ function harness(fetchReply, overrides = {}) {
   const create = () => createTelegramHandler({
     fetchImpl, logger: quiet, timeoutMs: 200,
     getEnv: () => ({ TELEGRAM_BOT_TOKEN: 'test-token', TELEGRAM_BOT_USERNAME: 'calcuflowbot',
+      TELEGRAM_GROUP_DISCUSSION_MODE: 'off',
       TELEGRAM_ALLOWED_THREAD_ID: '555', TELEGRAM_ALLOWED_THREADS: `${official}:555` }),
     ...overrides
   });
