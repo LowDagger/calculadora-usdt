@@ -1,5 +1,5 @@
 import { fetchRates, markP2pRecordCached } from './api.js';
-import { markBcvRecordCached } from './bcv-rates.js';
+import { BCV_CACHE_TTL_MS, markBcvRecordCached } from './bcv-rates.js';
 import { triggerHaptic } from './utils.js';
 import {
   clearRateError,
@@ -70,6 +70,7 @@ export function formatRelativeTime(date) {
 
 export function createRatesController({ calculate, saveState }) {
   let ratesLastUpdated = null;
+  let lastRatesRequestAt = null;
   let requestInFlight = false;
   let activeBcvRecord = null;
   let activeP2pRecord = null;
@@ -128,23 +129,39 @@ export function createRatesController({ calculate, saveState }) {
     activeP2pRecord = null;
   }
 
-  async function loadRates(showSuccessToast = false) {
+  function isManualRate(input, activeRecord) {
+    return !activeRecord && Number(input.value) > 0;
+  }
+
+  function refreshOnReturn() {
+    if (!els.autoRates.checked || document.visibilityState !== 'visible' || !navigator.onLine) return;
+    if (lastRatesRequestAt !== null && Date.now() - lastRatesRequestAt < BCV_CACHE_TTL_MS) return;
+    if (isManualRate(els.bcvRate, activeBcvRecord) && isManualRate(els.p2pRate, activeP2pRecord)) return;
+    return loadRates(false, { preserveManual: true });
+  }
+
+  async function loadRates(showSuccessToast = false, { preserveManual = false } = {}) {
     if (requestInFlight) return;
     requestInFlight = true;
-    triggerHaptic();
+    lastRatesRequestAt = Date.now();
+    if (showSuccessToast) triggerHaptic();
     setLoadingRates(true);
     try {
       const result = await fetchRates({ cachedBcv: activeBcvRecord, cachedP2p: activeP2pRecord });
-      const bcvUpdated = result.bcv.ok && result.bcv.updated;
-      const p2pUpdated = result.p2p.ok && result.p2p.updated;
+      if (preserveManual && !els.autoRates.checked) return;
+      const keepBcv = preserveManual && isManualRate(els.bcvRate, activeBcvRecord);
+      const keepP2p = preserveManual && isManualRate(els.p2pRate, activeP2pRecord);
+      if (keepBcv && keepP2p) return;
+      const bcvUpdated = result.bcv.ok && result.bcv.updated && !keepBcv;
+      const p2pUpdated = result.p2p.ok && result.p2p.updated && !keepP2p;
 
-      if (result.bcv.ok) {
+      if (result.bcv.ok && !keepBcv) {
         activeBcvRecord = result.bcv.record;
         lastAutomaticBcvRecord = result.bcv.record;
       } else activeBcvRecord = markBcvRecordCached(activeBcvRecord);
       if (bcvUpdated) els.bcvRate.value = String(activeBcvRecord.rate);
 
-      if (result.p2p.ok) {
+      if (result.p2p.ok && !keepP2p) {
         activeP2pRecord = result.p2p.record;
         lastAutomaticP2pRecord = result.p2p.record;
       } else {
@@ -169,7 +186,8 @@ export function createRatesController({ calculate, saveState }) {
       renderBcvDate(activeBcvRecord);
       clearRateError();
       const usedFallback = activeBcvRecord?.status === 'fallback' || activeP2pRecord?.status === 'fallback';
-      if (showSuccessToast === true || !bcvUpdated || !p2pUpdated || usedFallback) {
+      const incompleteRefresh = (!keepBcv && !bcvUpdated) || (!keepP2p && !p2pUpdated);
+      if (showSuccessToast || incompleteRefresh || usedFallback) {
         if (bcvUpdated && p2pUpdated) {
           showToast(usedFallback ? 'Tasas actualizadas con una fuente de respaldo.' : 'Tasas actualizadas: BCV y Binance P2P.');
         } else {
@@ -212,6 +230,7 @@ export function createRatesController({ calculate, saveState }) {
     getStoredState,
     hydrate,
     loadRates,
+    refreshOnReturn,
     restoreAutomaticBcv,
     restoreAutomaticP2p,
     updateRelativeTime,

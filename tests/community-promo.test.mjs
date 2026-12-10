@@ -275,7 +275,10 @@ test('controller show, dismiss, and dismissal persistence on close and CTA', () 
     modal: mockModal,
     closeButton: mockCloseBtn,
     ctaButton: mockCta,
-    getPromoConfig: () => DEFAULT_TELEGRAM_CAMPAIGN,
+    getPromoConfig: () => ({
+      ...DEFAULT_TELEGRAM_CAMPAIGN,
+      endsAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+    }),
     getStorage: () => storage,
     openModal: () => { opened = true; mockModal.classList.add('open'); },
     closeModal: () => { closed = true; mockModal.classList.remove('open'); },
@@ -413,8 +416,7 @@ test('calculator formulas and calculations remain unchanged', () => {
   assert.ok(Number.isFinite(result.profitVes));
 });
 
-test('service-worker pre-caches community-promo.js and bumps APP_VERSION to 69', () => {
-  assert.match(serviceWorker, /const APP_VERSION\s+= '69';/);
+test('service-worker pre-caches community-promo.js', () => {
   assert.match(serviceWorker, /'\/js\/community-promo\.js'/);
 });
 

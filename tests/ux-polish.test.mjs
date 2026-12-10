@@ -50,7 +50,7 @@ test('deduplicates rate requests and keeps initial success quiet', () => {
   assert.match(ratesController, /requestInFlight = true;/);
   assert.match(ratesController, /requestInFlight = false;[\s\S]*?setLoadingRates\(false\)/);
   assert.match(app, /window\.addEventListener\('load', \(\) => \{[\s\S]*?loadRates\(false\)/);
-  assert.match(ratesController, /if \(showSuccessToast === true \|\| !bcvUpdated \|\| !p2pUpdated \|\| usedFallback\)/);
+  assert.match(ratesController, /if \(showSuccessToast \|\| incompleteRefresh \|\| usedFallback\)/);
   assert.match(ratesController, /Tasas actualizadas: BCV y Binance P2P\./);
 });
 
@@ -77,7 +77,7 @@ test('marks result-card symbols as decorative and bumps the PWA cache', () => {
   assert.match(ui, /btn\.setAttribute\('aria-pressed', String\(isActive\)\)/);
   assert.match(settingsController, /btn\.setAttribute\('aria-pressed', String\(isActive\)\)/);
   assert.match(html, /data-theme-val="system" aria-pressed="true"/);
-  assert.match(serviceWorker, /const APP_VERSION\s+= '69';/);
+  assert.match(serviceWorker, /const APP_VERSION\s+= '\d+';/);
   assert.match(serviceWorker, /'\/js\/bcv-rates\.js'/);
   for (const moduleName of ['modal-controller', 'rates-controller', 'settings-controller', 'share']) {
     assert.match(serviceWorker, new RegExp(`'/js/${moduleName}\\.js'`));

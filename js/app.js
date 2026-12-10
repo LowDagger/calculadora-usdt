@@ -2372,4 +2372,6 @@ export function initCommunityPromoLifecycle({ delayMs = 1500, maxRetries = 3 } =
 window.addEventListener('load', () => {
   loadOperationalConfig().catch(() => {});
   if (els.autoRates.checked) loadRates(false).catch(() => {});
+  document.addEventListener('visibilitychange', ratesController.refreshOnReturn);
+  window.addEventListener('focus', ratesController.refreshOnReturn);
 });
